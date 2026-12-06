@@ -287,6 +287,18 @@ def session_fraction(last_date):
     return max(mins / 270.0, 0.08)
 
 
+def tick_size(p):
+    for lim, t in ((10, 0.01), (50, 0.05), (100, 0.1), (500, 0.5), (1000, 1.0)):
+        if p < lim:
+            return t
+    return 5.0
+
+
+def rt(p):
+    t = tick_size(p)
+    return round(round(p / t) * t, 2)
+
+
 def analyze(item, df, inst_list):
     c = df["close"].astype(float).reset_index(drop=True)
     v = df["volume"].astype(float).reset_index(drop=True)
@@ -333,7 +345,6 @@ def analyze(item, df, inst_list):
     raw = trend + mom + volsc + possc + (chip if has_inst else 0)
     long_score = int(round(raw if has_inst else raw / 80 * 100))
     long_score = max(0, min(100, long_score))
-    short_score = 100 - long_score
 
     uptrend = last > ma20.iloc[-1] and ma5.iloc[-1] > ma20.iloc[-1]
     downtrend = last < ma20.iloc[-1] and ma5.iloc[-1] < ma20.iloc[-1]
@@ -342,9 +353,9 @@ def analyze(item, df, inst_list):
     elif long_score >= 62:
         signal = "偏多"
     elif long_score <= 25 and downtrend:
-        signal = "弱勢偏空"
+        signal = "弱勢"
     elif long_score <= 38:
-        signal = "偏空"
+        signal = "偏弱"
     else:
         signal = "中性"
 
@@ -374,12 +385,40 @@ def analyze(item, df, inst_list):
     if has_inst and ratio >= 0.05 and abs(ret10) <= 3 and last >= float(ma60.iloc[-1]) * 0.97:
         tags.append("潛伏吸籌")
 
+    # ---- 建議做多計畫 (只做多) ----
+    h = df["high"].astype(float).reset_index(drop=True).fillna(c)
+    lw = df["low"].astype(float).reset_index(drop=True).fillna(c)
+    pc_ = c.shift(1)
+    tr = pd.concat([h - lw, (h - pc_).abs(), (lw - pc_).abs()], axis=1).max(axis=1)
+    atr = float(tr.rolling(14).mean().iloc[-1])
+    if not np.isfinite(atr) or atr <= 0:
+        atr = last * 0.02
+    ext = last / float(ma20.iloc[-1]) - 1
+    action, e_lo, e_hi, stop, t1, t2, risk = "觀望", None, None, None, None, None, None
+    if signal in ("強勢偏多", "偏多"):
+        if signal == "強勢偏多" and uptrend and vr >= 1.0 and rsi < 75 and ext < 0.10:
+            action = "可進場"
+            e_hi = last
+            e_lo = min(last, max(float(ma5.iloc[-1]), last - 0.6 * atr))
+        else:
+            action = "等拉回"
+            e_hi = min(last, float(ma5.iloc[-1]))
+            e_lo = min(e_hi, max(float(ma20.iloc[-1]), e_hi - 0.8 * atr))
+        stop_ = e_lo - 1.2 * atr
+        if (e_hi - stop_) / e_hi > 0.08:
+            stop_ = e_hi * 0.92
+        R = e_hi - stop_
+        e_lo, e_hi, stop = rt(e_lo), rt(e_hi), rt(stop_)
+        t1, t2 = rt(e_hi + 1.5 * R), rt(e_hi + 3 * R)
+        risk = round((e_hi - stop) / e_hi * 100, 1)
+
     return {
         "code": item["code"], "name": item["name"], "mkt": item["mkt"],
         "close": round(last, 2), "ret1": round(ret1, 2), "ret5": round(ret5, 2), "ret20": round(ret20, 2),
         "vr": round(vr, 2), "rsi": round(rsi, 1),
         "inst5": round(net5 / 1000) if has_inst else None,
-        "long": long_score, "short": short_score, "signal": signal, "tags": tags,
+        "long": long_score, "signal": signal, "tags": tags,
+        "action": action, "e_lo": e_lo, "e_hi": e_hi, "stop": stop, "t1": t1, "t2": t2, "risk": risk,
         "up": bool(uptrend), "dn": bool(downtrend),
         "date": str(df["date"].iloc[-1]),
     }
@@ -397,62 +436,73 @@ __REFRESH__
 header{padding:14px 16px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:18px}
 .sub{color:var(--mut);font-size:12px;margin-top:4px}
 .wrap{padding:12px 16px}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:760px){.cards{grid-template-columns:1fr}}
+.cards{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+@media(max-width:900px){.cards{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .card h2{margin:0 0 6px;font-size:14px}
-.item{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.item{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
 .item:first-of-type{border-top:0}.item b{font-weight:600}.mut{color:var(--mut);font-size:12px}
+.plan{font-size:12px;margin-top:2px;color:#c9d0e4}
 .up{color:var(--up)}.dn{color:var(--dn)}
 .bar{display:flex;gap:8px;margin:14px 0 8px;flex-wrap:wrap}
 input,select{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:14px}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;min-width:900px}
+table{border-collapse:collapse;width:100%;min-width:1100px}
 th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 th{position:sticky;top:0;background:#1d212a;cursor:pointer;font-weight:600;user-select:none}
-td:nth-child(1),td:nth-child(2),td:nth-child(3),td:nth-child(13),td:nth-child(14),th:nth-child(1),th:nth-child(2),th:nth-child(3),th:nth-child(13),th:nth-child(14){text-align:left}
+td:nth-child(1),td:nth-child(2),td:nth-child(3),td:last-child,th:nth-child(1),th:nth-child(2),th:nth-child(3),th:last-child{text-align:left}
 .chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
 .s-強勢偏多{background:#4a1618;color:#ff8a8d;border-color:#7a2327}.s-偏多{background:#2c1b1c;color:#ff9a9d}
-.s-弱勢偏空{background:#123a23;color:#6fe3a0;border-color:#1c6b3e}.s-偏空{background:#16281e;color:#7fd8a3}
+.s-偏弱,.s-弱勢{background:#1b2a22;color:#8fbfa3}
+.a-可進場{background:#4a1618;color:#ffb3b5;border-color:#7a2327}.a-等拉回{background:#3a2f12;color:#f3d48a;border-color:#6b5a22}.a-觀望{color:var(--mut)}
 .tag{display:inline-block;margin-right:4px;padding:0 6px;border-radius:6px;background:#242936;color:#c9d0e4;font-size:12px}
 .note{color:var(--mut);font-size:12px;margin:12px 0 24px;line-height:1.7}
 </style></head><body>
 <header><h1>台股強弱掃描</h1><div class="sub" id="meta"></div></header>
 <div class="wrap">
-<div class="cards"><div class="card"><h2>最優做多 Top 10</h2><div id="topL"></div></div>
-<div class="card"><h2>最弱 / 偏空 Top 10</h2><div id="topS"></div></div></div>
+<div class="cards"><div class="card"><h2>最優做多 Top 10 (含建議進場 / 停損 / 目標)</h2><div id="topL"></div></div>
+<div class="card"><h2>潛伏吸籌 / 法人連買</h2><div id="topS"></div></div></div>
 <div class="bar"><input id="q" placeholder="搜尋代號或名稱" oninput="render()">
-<select id="sig" onchange="render()"><option value="">全部訊號</option><option>強勢偏多</option><option>偏多</option><option>中性</option><option>偏空</option><option>弱勢偏空</option></select>
+<select id="act" onchange="render()"><option value="">全部動作</option><option>可進場</option><option>等拉回</option><option>觀望</option></select>
+<select id="sig" onchange="render()"><option value="">全部訊號</option><option>強勢偏多</option><option>偏多</option><option>中性</option><option>偏弱</option><option>弱勢</option></select>
 <select id="mk" onchange="render()"><option value="">上市+上櫃</option><option>上市</option><option>上櫃</option></select>
-<select id="tg" onchange="render()"><option value="">全部標籤</option><option>潛伏吸籌</option><option>爆量突破20日高</option><option>量增價漲</option><option>法人連買</option><option>法人連賣</option><option>跌破月線</option><option>爆量下殺</option></select></div>
+<select id="tg" onchange="render()"><option value="">全部標籤</option><option>潛伏吸籌</option><option>爆量突破20日高</option><option>突破20日高</option><option>量增價漲</option><option>站上月線</option><option>法人連買</option><option>超買</option></select></div>
 <div class="tw"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody></table></div>
-<div class="note">台股紅漲綠跌。多分/空分合計 100：趨勢 30、RSI 動能 20、量價 20、20 日區間位置 10、三大法人 20 (上櫃無法人資料，其餘項目自動換算)。
-量比 = 今日量 ÷ 近 20 日均量 (盤中會依時間換算成全日量)。「潛伏吸籌」= 法人近 5 日買超占均量 5% 以上、但近 10 日股價漲跌在 ±3% 內且在季線之上。
-分數是規則模型，不是預測，也不是投資建議；融券/借券限制多，偏空訊號更適合當作「避開」或「減碼」的參考。</div></div>
+<div class="note"><b>只做多版 (台股不放空)。</b> 台股紅漲綠跌。多分滿分 100：趨勢 30、RSI 動能 20、量價 20、20 日區間位置 10、三大法人 20 (上櫃無法人資料，其餘項目自動換算)。
+量比 = 今日量 ÷ 近 20 日均量 (盤中會依時間換算成全日量)。「潛伏吸籌」= 法人近 5 日買超占均量 5% 以上、但近 10 日股價漲跌在 ±3% 內且在季線之上。<br>
+<b>動作：</b>「可進場」= 強勢偏多、站穩月線、量比 ≥1、RSI &lt;75 且離月線不到 10%，進場區 = 5 日線附近到現價；「等拉回」= 分數偏多但已偏熱，等回到 5 日線 / 月線附近再看；「觀望」= 不建議做多。<br>
+<b>停損</b> = 進場區下緣再下 1.2 倍 ATR (14 日平均真實波幅，最多不超過 8%)；<b>目標1 / 目標2</b> = 以進場上緣計算風險報酬 1.5 倍 / 3 倍。價格已對齊台股升降單位。<br>
+分數與價位都是規則模型的參考，不是預測，也不是投資建議；盤中資料可能延遲，下單前請自行確認。</div></div>
 <script>
 const DATA=__DATA__;const META=__META__;
-const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['short','空分'],['signal','訊號'],['tags','標籤']];
+const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['action','動作'],['plan','建議進場區'],['stop','停損'],['t1','目標1'],['t2','目標2'],['risk','風險%'],['signal','訊號'],['tags','標籤']];
 let sk='long',sd=-1;
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function pc(v){if(v===null||v===undefined)return '<span class="mut">—</span>';return '<span class="'+(v>0?'up':v<0?'dn':'')+'">'+(v>0?'+':'')+v.toFixed(2)+'</span>'}
+function dash(v){return (v===null||v===undefined)?'<span class="mut">—</span>':v}
 function cell(r,k){const v=r[k];
  if(k==='ret1'||k==='ret5'||k==='ret20')return pc(v);
  if(k==='inst5')return v===null?'<span class="mut">—</span>':'<span class="'+(v>0?'up':v<0?'dn':'')+'">'+v.toLocaleString()+'</span>';
  if(k==='signal')return '<span class="chip s-'+v+'">'+v+'</span>';
+ if(k==='action')return '<span class="chip a-'+v+'">'+v+'</span>';
+ if(k==='plan')return r.e_lo===null?dash(null):r.e_lo+' ~ '+r.e_hi;
  if(k==='tags')return v.map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
- if(k==='long'||k==='short')return '<b>'+v+'</b>';
+ if(k==='long')return '<b>'+v+'</b>';
+ if(k==='stop')return r.stop===null?dash(null):'<span class="dn">'+v+'</span>';
+ if(k==='t1'||k==='t2')return v===null?dash(null):'<span class="up">'+v+'</span>';
+ if(k==='risk')return v===null?dash(null):v+'%';
  return esc(v)}
-function top(el,arr,key){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div></div><div style="text-align:right"><b>'+r[key]+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')}
+function showTop(el,arr,withPlan){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span> <span class="chip a-'+r.action+'">'+r.action+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div>'+(withPlan&&r.stop!==null?'<div class="plan">進場 '+r.e_lo+'~'+r.e_hi+' · <span class="dn">停損 '+r.stop+'</span> · <span class="up">目標 '+r.t1+' / '+r.t2+'</span> · 風險 '+r.risk+'%</div>':'')+'</div><div style="text-align:right"><b>'+r.long+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')||'<div class="mut">目前沒有符合的個股</div>'}
 function render(){
- const q=document.getElementById('q').value.trim().toLowerCase(),sg=document.getElementById('sig').value,mk=document.getElementById('mk').value,tg=document.getElementById('tg').value;
- let rows=DATA.filter(r=>(!q||(r.code+r.name).toLowerCase().includes(q))&&(!sg||r.signal===sg)&&(!mk||r.mkt===mk)&&(!tg||r.tags.includes(tg)));
- rows.sort((a,b)=>{let x=a[sk],y=b[sk];if(Array.isArray(x)){x=x.length;y=y.length}if(x===null)x=-1e18;if(y===null)y=-1e18;return (x>y?1:x<y?-1:0)*sd});
+ const q=document.getElementById('q').value.trim().toLowerCase(),sg=document.getElementById('sig').value,mk=document.getElementById('mk').value,tg=document.getElementById('tg').value,ac=document.getElementById('act').value;
+ let rows=DATA.filter(r=>(!q||(r.code+r.name).toLowerCase().includes(q))&&(!sg||r.signal===sg)&&(!mk||r.mkt===mk)&&(!tg||r.tags.includes(tg))&&(!ac||r.action===ac));
+ rows.sort((a,b)=>{let x=a[sk],y=b[sk];if(sk==='plan'){x=a.e_hi;y=b.e_hi}if(Array.isArray(x)){x=x.length;y=y.length}if(x===null||x===undefined)x=-1e18;if(y===null||y===undefined)y=-1e18;return (x>y?1:x<y?-1:0)*sd});
  document.getElementById('hd').innerHTML=COLS.map(c=>'<th onclick="setSort(\''+c[0]+'\')">'+c[1]+(sk===c[0]?(sd<0?' ▼':' ▲'):'')+'</th>').join('');
  document.getElementById('bd').innerHTML=rows.map(r=>'<tr>'+COLS.map(c=>'<td>'+cell(r,c[0])+'</td>').join('')+'</tr>').join('')}
 function setSort(k){if(sk===k)sd=-sd;else{sk=k;sd=(k==='code'||k==='name'||k==='mkt')?1:-1}render()}
 document.getElementById('meta').textContent=META.text;
-top('topL',[...DATA].sort((a,b)=>b.long-a.long||b.vr-a.vr).slice(0,10),'long');
-top('topS',[...DATA].sort((a,b)=>b.short-a.short||b.vr-a.vr).slice(0,10),'short');
+showTop('topL',[...DATA].sort((a,b)=>b.long-a.long||b.vr-a.vr).slice(0,10),true);
+showTop('topS',DATA.filter(r=>r.tags.includes('潛伏吸籌')||r.tags.includes('法人連買')).sort((a,b)=>b.long-a.long).slice(0,10),false);
 render();
 </script></body></html>"""
 
@@ -469,15 +519,11 @@ def write_html(rows, meta_text, path, refresh_sec=0):
 
 
 def print_console(rows):
-    def line(r, key):
-        return (f"  {r['code']} {r['name']:<8} {r['mkt']} 收{r['close']:>8} 漲跌{r['ret1']:>+6.2f}% 量比{r['vr']:>5.2f} "
-                f"RSI{r['rsi']:>5.1f}  {key}={r[key]:>3}  {r['signal']} {'/'.join(r['tags'][:3])}")
-    print("\n── 最優做多 Top 5 ──")
-    for r in sorted(rows, key=lambda r: (-r["long"], -r["vr"]))[:5]:
-        print(line(r, "long"))
-    print("── 最弱 / 偏空 Top 5 ──")
-    for r in sorted(rows, key=lambda r: (-r["short"], -r["vr"]))[:5]:
-        print(line(r, "short"))
+    print("\n── 最優做多 Top 8 ──")
+    for r in sorted(rows, key=lambda r: (-r["long"], -r["vr"]))[:8]:
+        plan = f" 進場{r['e_lo']}~{r['e_hi']} 損{r['stop']} 目標{r['t1']}/{r['t2']}" if r["stop"] else ""
+        print(f"  {r['code']} {r['name']:<8} {r['mkt']} 收{r['close']:>8} 漲跌{r['ret1']:>+6.2f}% 量比{r['vr']:>5.2f} "
+              f"RSI{r['rsi']:>5.1f} 多分={r['long']:>3} {r['action']}{plan}")
     print()
 
 
