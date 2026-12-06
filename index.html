@@ -54,7 +54,7 @@ function cell(r,k){const v=r[k];
  if(k==='tags')return v.map(t=>'<span class="tag">'+esc(t)+'</span>').join('');
  if(k==='long'||k==='short')return '<b>'+v+'</b>';
  return esc(v)}
-function top(el,arr,key){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div></div><div style="text-align:right"><b>'+r[key]+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')}
+function showTop(el,arr,key){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div></div><div style="text-align:right"><b>'+r[key]+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')}
 function render(){
  const q=document.getElementById('q').value.trim().toLowerCase(),sg=document.getElementById('sig').value,mk=document.getElementById('mk').value,tg=document.getElementById('tg').value;
  let rows=DATA.filter(r=>(!q||(r.code+r.name).toLowerCase().includes(q))&&(!sg||r.signal===sg)&&(!mk||r.mkt===mk)&&(!tg||r.tags.includes(tg)));
@@ -63,8 +63,8 @@ function render(){
  document.getElementById('bd').innerHTML=rows.map(r=>'<tr>'+COLS.map(c=>'<td>'+cell(r,c[0])+'</td>').join('')+'</tr>').join('')}
 function setSort(k){if(sk===k)sd=-sd;else{sk=k;sd=(k==='code'||k==='name'||k==='mkt')?1:-1}render()}
 function init(){document.getElementById('meta').textContent=META.text;
-top('topL',[...DATA].sort((a,b)=>b.long-a.long||b.vr-a.vr).slice(0,10),'long');
-top('topS',[...DATA].sort((a,b)=>b.short-a.short||b.vr-a.vr).slice(0,10),'short');
+showTop('topL',[...DATA].sort((a,b)=>b.long-a.long||b.vr-a.vr).slice(0,10),'long');
+showTop('topS',[...DATA].sort((a,b)=>b.short-a.short||b.vr-a.vr).slice(0,10),'short');
 render()}
 async function load(){try{const r=await fetch('data.json?t='+Date.now());if(!r.ok)throw 0;const j=await r.json();DATA=j.rows;META={text:j.meta};init()}catch(e){document.getElementById('meta').textContent='資料尚未產生或載入失敗，請稍後重新整理'}}
 load();setInterval(load,300000);
