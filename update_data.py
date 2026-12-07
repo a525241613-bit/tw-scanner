@@ -36,6 +36,13 @@ state = "盤中" if (now.weekday() < 5 and 9*60 <= now.hour*60+now.minute < 13*6
 n_otc = sum(1 for r in rows if r["mkt"] == "上櫃")
 meta = (f"更新 {now:%Y-%m-%d %H:%M} ({state}) · 資料日 {data_date} · 共 {len(rows)} 檔 "
         f"(上市 {len(rows)-n_otc} / 上櫃 {n_otc}) · 法人資料 {'有' if inst else '無'}")
+ctx = {}
+try:
+    import tw_extras
+    ctx = tw_extras.fetch_extras(t.http_get_json)
+    print("extras:", ctx.get("avail"), "regime:", (ctx.get("regime") or {}).get("lab"))
+except Exception as e:
+    print("extras 失敗(略過):", str(e)[:80])
 with open("data.json", "w", encoding="utf-8") as f:
-    json.dump({"meta": meta, "rows": rows}, f, ensure_ascii=False)
+    json.dump({"meta": meta, "rows": rows, "ctx": ctx}, f, ensure_ascii=False)
 print("OK", meta)
