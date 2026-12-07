@@ -39,7 +39,7 @@ td:nth-child(1),td:nth-child(2),td:nth-child(3),td:last-child,th:nth-child(1),th
 .btn{background:#2a5bd7;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;margin-right:8px}.btn.g{background:var(--card);border:1px solid var(--line);color:var(--tx)}
 .note{color:var(--mut);font-size:12px;margin:12px 0 24px;line-height:1.7}
 </style></head><body>
-<header><h1>台股強弱掃描 <button class="btn g" id="cf" style="float:right;padding:4px 10px;font-size:12px;margin:0">⚙ 設定</button></h1><div class="sub" id="meta"></div></header>
+<header><h1>台股強弱掃描 </h1><div class="sub" id="meta"></div></header>
 <div class="wrap">
 <div class="rg" id="rg" hidden></div>
 <div class="cards"><div class="card"><h2>最優做多 Top 10 (含建議進場 / 停損 / 目標)</h2><div id="topL"></div></div>
@@ -56,10 +56,10 @@ td:nth-child(1),td:nth-child(2),td:nth-child(3),td:last-child,th:nth-child(1),th
 量比 = 今日量 ÷ 近 20 日均量 (盤中會依時間換算成全日量)。「潛伏吸籌」= 法人近 5 日買超占均量 5% 以上、但近 10 日股價漲跌在 ±3% 內且在季線之上。<br>
 <b>動作：</b>「可進場」= 強勢偏多、站穩月線、量比 ≥1、RSI &lt;75 且離月線不到 10%，進場區 = 5 日線附近到現價；「等拉回」= 分數偏多但已偏熱，等回到 5 日線 / 月線附近再看；「觀望」= 不建議做多。<br>
 <b>停損</b> = 進場區下緣再下 1.2 倍 ATR (14 日平均真實波幅，最多不超過 8%)；<b>目標1 / 目標2</b> = 以進場上緣計算風險報酬 1.5 倍 / 3 倍。價格已對齊台股升降單位。<br>
-<b>新增：</b>⚙設定本金與單筆風險後，Top 10 與表格會算出建議部位（已扣手續費、證交稅0.3%、滑價）；頂端顯示大盤(0050)多空環境，空頭時部位減半；處置股不列入 Top 10；提醒欄標示處置/注意股、7日內除權息、月營收年減、產業別（證交所資料，取不到就不顯示）。<br>分數與價位都是規則模型的參考，不是預測，也不是投資建議；盤中資料可能延遲，下單前請自行確認。</div></div>
+<b>新增：</b>頂端顯示大盤(0050)多空環境；處置股不列入 Top 10；提醒欄標示處置/注意股、7日內除權息、月營收年減、產業別（證交所資料，取不到就不顯示）。<br>分數與價位都是規則模型的參考，不是預測，也不是投資建議；盤中資料可能延遲，下單前請自行確認。</div></div>
 <script>
 let DATA=[],META={text:'載入中…'};
-const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['action','動作'],['plan','建議進場區'],['stop','停損'],['t1','目標1'],['t2','目標2'],['risk','風險%'],['size','建議部位'],['st','現況'],['signal','訊號'],['ind','產業'],['flag','提醒'],['tags','標籤']];
+const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['action','動作'],['plan','建議進場區'],['stop','停損'],['t1','目標1'],['t2','目標2'],['risk','風險%'],['st','現況'],['signal','訊號'],['ind','產業'],['flag','提醒'],['tags','標籤']];
 let sk='long',sd=-1,CTX={};
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){return JSON.parse(d)}};
 let CFG=Object.assign({cap:500000,risk:1,disc:0.6,slip:0.1},ld('cfgTW','{}'));
@@ -79,14 +79,14 @@ function decorate(){const C=CTX||{};DATA.forEach(r=>{r.ind=(C.ind&&C.ind[r.code]
 const flHtml=r=>(r.fl||[]).map(x=>'<span class="fl'+(x[1]?' bad':'')+'">'+esc(x[0])+'</span>').join('');
 function showRg(){const el=document.getElementById('rg'),g=CTX.regime;if(!g){el.hidden=true;return}
  el.hidden=false;const cls=g.k==='bull'?'up':g.k==='bear'?'dn':'';const ab=(m)=>m==null?'—':(g.p>=m?'✅':'⚠️');
- el.innerHTML='大盤環境 (0050)：<b class="'+cls+'">'+g.lab+'</b>　月'+ab(g.m20)+' 季'+ab(g.m60)+' 年'+ab(g.m240)+'　近5日 '+(g.chg5>0?'+':'')+g.chg5+'%<br><span class="mut">'+(g.k==='bear'?'空頭：下方部位大小已自動減半，建議以觀望為主':g.k==='bull'?'多頭：順勢做多的環境':'盤整：訊號容易來回洗，部位宜保守')+'</span>'}
+ el.innerHTML='大盤環境 (0050)：<b class="'+cls+'">'+g.lab+'</b>　月'+ab(g.m20)+' 季'+ab(g.m60)+' 年'+ab(g.m240)+'　近5日 '+(g.chg5>0?'+':'')+g.chg5+'%<br><span class="mut">'+(g.k==='bear'?'空頭：做多勝率通常較差，建議以觀望為主':g.k==='bull'?'多頭：順勢做多的環境':'盤整：訊號容易來回洗，部位宜保守')+'</span>'}
 function openSP(){const sp=document.getElementById('sp'),F=(k,l,v,st)=>'<div class="fm"><span>'+l+'</span><input id="cf_'+k+'" type="number" step="'+st+'" value="'+v+'"></div>';
  sp.innerHTML='<h2 style="margin:0 0 8px">設定（只存在這支裝置）</h2>'+F('cap','本金（NT$）',CFG.cap,1000)+F('risk','單筆最大虧損（占本金%）',CFG.risk,0.1)+F('disc','手續費折數（0.6＝6折）',CFG.disc,0.05)+F('slip','來回滑價（%）',CFG.slip,0.05)+'<div class="mut" style="margin:8px 0;line-height:1.7">部位 = 本金×單筆風險% ÷（進場上緣−停損 + 來回成本）。來回成本 = 手續費0.1425%×折數×2 + 證交稅0.3% + 滑價。大盤空頭時風險額度自動減半。</div><button class="btn" id="spok">儲存</button><button class="btn g" id="spx">取消</button>';
  sp.hidden=false;document.getElementById('spx').onclick=()=>{sp.hidden=true};
  document.getElementById('spok').onclick=()=>{const v=k=>+document.getElementById('cf_'+k).value;
   if(!(v('cap')>0)||!(v('risk')>0&&v('risk')<=10)||!(v('disc')>0&&v('disc')<=1)||!(v('slip')>=0&&v('slip')<=2)){alert('數值不合理：單筆風險 0–10%、折數 0–1、滑價 0–2%');return}
   CFG={cap:v('cap'),risk:v('risk'),disc:v('disc'),slip:v('slip')};try{localStorage.setItem('cfgTW',JSON.stringify(CFG))}catch(e){}sp.hidden=true;renderAll()}}
-document.getElementById('cf').onclick=openSP;
+
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function pc(v){if(v===null||v===undefined)return '<span class="mut">—</span>';return '<span class="'+(v>0?'up':v<0?'dn':'')+'">'+(v>0?'+':'')+v.toFixed(2)+'</span>'}
 function dash(v){return (v===null||v===undefined)?'<span class="mut">—</span>':v}
@@ -107,7 +107,7 @@ function cell(r,k){const v=r[k];
  if(k==='st')return v?'<span class="st st-'+v+'">'+v+'</span>':dash(null);
  if(k==='close')return r.live?'<b>'+v+'</b>'+(r.live.tr?'':' <span class="mut">*</span>'):v;
  return esc(v)}
-function showTop(el,arr,withPlan){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span> <span class="chip a-'+r.action+'">'+r.action+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div>'+(r.st?' <span class="st st-'+r.st+'">'+r.st+'</span>':'')+(flHtml(r)?' '+flHtml(r):'')+(r.ind?' <span class="mut">'+esc(r.ind)+'</span>':'')+(withPlan&&r.stop!==null?'<div class="plan">進場 '+r.e_lo+'~'+r.e_hi+' · <span class="dn">停損 '+r.stop+'</span> · <span class="up">目標 '+r.t1+' / '+r.t2+'</span> · 風險 '+r.risk+'%</div>'+(()=>{if(r.st==='到達目標1'||r.st==='到達目標2')return '<div class="mut"><span class="fl">已到達目標，不建議追價</span>，等回到進場區再看</div>';const z=sizing(r);return z?'<div class="mut">部位 '+szTxt(z)+'，止損約虧 '+nt(z.loss)+' · 扣成本後報酬風險比 '+z.rr.toFixed(2)+(z.cvs>25?' <span class="fl">成本占止損 '+z.cvs.toFixed(0)+'%，不划算</span>':'')+'</div>':''})():'')+'</div><div style="text-align:right;white-space:nowrap"><div style="font-size:19px;font-weight:700;line-height:1.2" class="'+(r.ret1>0?'up':r.ret1<0?'dn':'')+'">'+r.close+'</div><div>'+pc(r.ret1)+'%</div><div class="mut">多分 <b style="color:var(--tx)">'+r.long+'</b> · '+esc(r.signal)+'</div></div></div>').join('')||'<div class="mut">目前沒有符合的個股</div>'}
+function showTop(el,arr,withPlan){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span> <span class="chip a-'+r.action+'">'+r.action+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div>'+(r.st?' <span class="st st-'+r.st+'">'+r.st+'</span>':'')+(flHtml(r)?' '+flHtml(r):'')+(r.ind?' <span class="mut">'+esc(r.ind)+'</span>':'')+(withPlan&&r.stop!==null?'<div class="plan">進場 '+r.e_lo+'~'+r.e_hi+' · <span class="dn">停損 '+r.stop+'</span> · <span class="up">目標 '+r.t1+' / '+r.t2+'</span> · 風險 '+r.risk+'%</div>'+(()=>{if(r.st==='到達目標1'||r.st==='到達目標2')return '<div class="mut"><span class="fl">已到達目標，不建議追價</span>，等回到進場區再看</div>';return ''})():'')+'</div><div style="text-align:right;white-space:nowrap"><div style="font-size:19px;font-weight:700;line-height:1.2" class="'+(r.ret1>0?'up':r.ret1<0?'dn':'')+'">'+r.close+'</div><div>'+pc(r.ret1)+'%</div><div class="mut">多分 <b style="color:var(--tx)">'+r.long+'</b> · '+esc(r.signal)+'</div></div></div>').join('')||'<div class="mut">目前沒有符合的個股</div>'}
 function render(){
  const q=document.getElementById('q').value.trim().toLowerCase(),sg=document.getElementById('sig').value,mk=document.getElementById('mk').value,tg=document.getElementById('tg').value,ac=document.getElementById('act').value;
  let rows=DATA.filter(r=>(!q||(r.code+r.name).toLowerCase().includes(q))&&(!sg||r.signal===sg)&&(!mk||r.mkt===mk)&&(!tg||r.tags.includes(tg))&&(!ac||r.action===ac));
