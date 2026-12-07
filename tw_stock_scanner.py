@@ -415,7 +415,7 @@ def analyze(item, df, inst_list):
     return {
         "code": item["code"], "name": item["name"], "mkt": item["mkt"],
         "close": round(last, 2), "ret1": round(ret1, 2), "ret5": round(ret5, 2), "ret20": round(ret20, 2),
-        "vr": round(vr, 2), "rsi": round(rsi, 1),
+        "vr": round(vr, 2), "base": round(base), "rsi": round(rsi, 1),
         "inst5": round(net5 / 1000) if has_inst else None,
         "long": long_score, "signal": signal, "tags": tags,
         "action": action, "e_lo": e_lo, "e_hi": e_hi, "stop": stop, "t1": t1, "t2": t2, "risk": risk,
@@ -455,6 +455,9 @@ td:nth-child(1),td:nth-child(2),td:nth-child(3),td:last-child,th:nth-child(1),th
 .s-強勢偏多{background:#4a1618;color:#ff8a8d;border-color:#7a2327}.s-偏多{background:#2c1b1c;color:#ff9a9d}
 .s-偏弱,.s-弱勢{background:#1b2a22;color:#8fbfa3}
 .a-可進場{background:#4a1618;color:#ffb3b5;border-color:#7a2327}.a-等拉回{background:#3a2f12;color:#f3d48a;border-color:#6b5a22}.a-觀望{color:var(--mut)}
+.st{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mut)}
+.st-進場區內{background:#4a1618;color:#ffb3b5;border-color:#7a2327}.st-低於進場區{background:#3a2f12;color:#f3d48a;border-color:#6b5a22}.st-高於進場區{color:#c9d0e4}
+.st-跌破停損{background:#123a23;color:#6fe3a0;border-color:#1c6b3e}.st-到達目標1,.st-到達目標2{background:#4a1618;color:#ff8a8d;border-color:#7a2327}
 .tag{display:inline-block;margin-right:4px;padding:0 6px;border-radius:6px;background:#242936;color:#c9d0e4;font-size:12px}
 .note{color:var(--mut);font-size:12px;margin:12px 0 24px;line-height:1.7}
 </style></head><body>
@@ -468,14 +471,15 @@ td:nth-child(1),td:nth-child(2),td:nth-child(3),td:last-child,th:nth-child(1),th
 <select id="mk" onchange="render()"><option value="">上市+上櫃</option><option>上市</option><option>上櫃</option></select>
 <select id="tg" onchange="render()"><option value="">全部標籤</option><option>潛伏吸籌</option><option>爆量突破20日高</option><option>突破20日高</option><option>量增價漲</option><option>站上月線</option><option>法人連買</option><option>超買</option></select></div>
 <div class="tw"><table><thead><tr id="hd"></tr></thead><tbody id="bd"></tbody></table></div>
-<div class="note"><b>只做多版 (台股不放空)。</b> 台股紅漲綠跌。多分滿分 100：趨勢 30、RSI 動能 20、量價 20、20 日區間位置 10、三大法人 20 (上櫃無法人資料，其餘項目自動換算)。
+<div class="note"><b>即時報價：</b>盤中每 15～30 秒更新「收盤 / 漲跌% / 量比 / 現況」，來源為證交所 MIS，有 * 的代表尚未成交 (用買賣價中間值)；多分、進場區、停損、目標仍是每 10 分鐘用日 K 重算一次，進場區不會跟著跳動。<br>
+<b>只做多版 (台股不放空)。</b> 台股紅漲綠跌。多分滿分 100：趨勢 30、RSI 動能 20、量價 20、20 日區間位置 10、三大法人 20 (上櫃無法人資料，其餘項目自動換算)。
 量比 = 今日量 ÷ 近 20 日均量 (盤中會依時間換算成全日量)。「潛伏吸籌」= 法人近 5 日買超占均量 5% 以上、但近 10 日股價漲跌在 ±3% 內且在季線之上。<br>
 <b>動作：</b>「可進場」= 強勢偏多、站穩月線、量比 ≥1、RSI &lt;75 且離月線不到 10%，進場區 = 5 日線附近到現價；「等拉回」= 分數偏多但已偏熱，等回到 5 日線 / 月線附近再看；「觀望」= 不建議做多。<br>
 <b>停損</b> = 進場區下緣再下 1.2 倍 ATR (14 日平均真實波幅，最多不超過 8%)；<b>目標1 / 目標2</b> = 以進場上緣計算風險報酬 1.5 倍 / 3 倍。價格已對齊台股升降單位。<br>
 分數與價位都是規則模型的參考，不是預測，也不是投資建議；盤中資料可能延遲，下單前請自行確認。</div></div>
 <script>
 const DATA=__DATA__;const META=__META__;
-const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['action','動作'],['plan','建議進場區'],['stop','停損'],['t1','目標1'],['t2','目標2'],['risk','風險%'],['signal','訊號'],['tags','標籤']];
+const COLS=[['code','代號'],['name','名稱'],['mkt','市場'],['close','收盤'],['ret1','漲跌%'],['ret5','5日%'],['ret20','20日%'],['vr','量比'],['rsi','RSI'],['inst5','法人5日(張)'],['long','多分'],['action','動作'],['plan','建議進場區'],['stop','停損'],['t1','目標1'],['t2','目標2'],['risk','風險%'],['st','現況'],['signal','訊號'],['tags','標籤']];
 let sk='long',sd=-1;
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function pc(v){if(v===null||v===undefined)return '<span class="mut">—</span>';return '<span class="'+(v>0?'up':v<0?'dn':'')+'">'+(v>0?'+':'')+v.toFixed(2)+'</span>'}
@@ -491,8 +495,10 @@ function cell(r,k){const v=r[k];
  if(k==='stop')return r.stop===null?dash(null):'<span class="dn">'+v+'</span>';
  if(k==='t1'||k==='t2')return v===null?dash(null):'<span class="up">'+v+'</span>';
  if(k==='risk')return v===null?dash(null):v+'%';
+ if(k==='st')return v?'<span class="st st-'+v+'">'+v+'</span>':dash(null);
+ if(k==='close')return r.live?'<b>'+v+'</b>'+(r.live.tr?'':' <span class="mut">*</span>'):v;
  return esc(v)}
-function showTop(el,arr,withPlan){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span> <span class="chip a-'+r.action+'">'+r.action+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div>'+(withPlan&&r.stop!==null?'<div class="plan">進場 '+r.e_lo+'~'+r.e_hi+' · <span class="dn">停損 '+r.stop+'</span> · <span class="up">目標 '+r.t1+' / '+r.t2+'</span> · 風險 '+r.risk+'%</div>':'')+'</div><div style="text-align:right"><b>'+r.long+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')||'<div class="mut">目前沒有符合的個股</div>'}
+function showTop(el,arr,withPlan){document.getElementById(el).innerHTML=arr.map(r=>'<div class="item"><div><b>'+esc(r.code)+' '+esc(r.name)+'</b> <span class="mut">'+r.mkt+'</span> <span class="chip a-'+r.action+'">'+r.action+'</span><div class="mut">RSI '+r.rsi+' · 量比 '+r.vr+(r.tags.length?' · '+esc(r.tags.slice(0,2).join('/')):'')+'</div>'+(r.st?' <span class="st st-'+r.st+'">'+r.st+'</span>':'')+(withPlan&&r.stop!==null?'<div class="plan">進場 '+r.e_lo+'~'+r.e_hi+' · <span class="dn">停損 '+r.stop+'</span> · <span class="up">目標 '+r.t1+' / '+r.t2+'</span> · 風險 '+r.risk+'%</div>':'')+'</div><div style="text-align:right"><b>'+r.long+'</b> '+pc(r.ret1)+'<div class="mut">'+r.close+' '+esc(r.signal)+'</div></div></div>').join('')||'<div class="mut">目前沒有符合的個股</div>'}
 function render(){
  const q=document.getElementById('q').value.trim().toLowerCase(),sg=document.getElementById('sig').value,mk=document.getElementById('mk').value,tg=document.getElementById('tg').value,ac=document.getElementById('act').value;
  let rows=DATA.filter(r=>(!q||(r.code+r.name).toLowerCase().includes(q))&&(!sg||r.signal===sg)&&(!mk||r.mkt===mk)&&(!tg||r.tags.includes(tg))&&(!ac||r.action===ac));
@@ -500,10 +506,26 @@ function render(){
  document.getElementById('hd').innerHTML=COLS.map(c=>'<th onclick="setSort(\''+c[0]+'\')">'+c[1]+(sk===c[0]?(sd<0?' ▼':' ▲'):'')+'</th>').join('');
  document.getElementById('bd').innerHTML=rows.map(r=>'<tr>'+COLS.map(c=>'<td>'+cell(r,c[0])+'</td>').join('')+'</tr>').join('')}
 function setSort(k){if(sk===k)sd=-sd;else{sk=k;sd=(k==='code'||k==='name'||k==='mkt')?1:-1}render()}
-document.getElementById('meta').textContent=META.text;
+let Q=null,QTXT='';
+function twNow(){const d=new Date(Date.now()+8*36e5);return {day:d.getUTCDay(),min:d.getUTCHours()*60+d.getUTCMinutes()}}
+function mktOpen(){const n=twNow();return n.day>=1&&n.day<=5&&n.min>=525&&n.min<=815}
+function frac(){const n=twNow();if(!(n.day>=1&&n.day<=5))return 1;const m=n.min-540;if(m<=0||m>=270)return 1;return Math.max(m/270,0.08)}
+function status(r){if(r.stop===null||r.stop===undefined)return '';const p=r.close;if(p<=r.stop)return '跌破停損';if(p>=r.t2)return '到達目標2';if(p>=r.t1)return '到達目標1';if(p>r.e_hi)return '高於進場區';if(p>=r.e_lo)return '進場區內';return '低於進場區'}
+function applyQuotes(){DATA.forEach(r=>{if(!r._o)r._o={close:r.close,ret1:r.ret1,vr:r.vr};const x=Q?Q.q[r.code]:null;r.live=x||null;
+ if(x){r.close=x.p;r.ret1=+((x.p/x.y-1)*100).toFixed(2);if(r.base&&x.v>0)r.vr=+((x.v*1000/frac())/r.base).toFixed(2)}
+ r.st=status(r)})}
+function renderAll(){applyQuotes();document.getElementById('meta').textContent=META.text+QTXT;
 showTop('topL',[...DATA].sort((a,b)=>b.long-a.long||b.vr-a.vr).slice(0,10),true);
 showTop('topS',DATA.filter(r=>r.tags.includes('潛伏吸籌')||r.tags.includes('法人連買')).sort((a,b)=>b.long-a.long).slice(0,10),false);
-render();
+render()}
+function init(){renderAll();refreshQ()}
+function qurl(){const h=location.hostname,p=location.pathname.split('/').filter(Boolean);const gh=h.endsWith('.github.io');return 'https://raw.githubusercontent.com/'+(gh?h.split('.')[0]:'a525241613-bit')+'/'+((gh&&p[0])?p[0]:'tw-scanner')+'/quotes/quotes.json?t='+Date.now()}
+async function refreshQ(){if(location.protocol==='file:')return;try{const r=await fetch(qurl());if(!r.ok)throw 0;const j=await r.json();Q=j;const age=(Date.now()-new Date(j.ts).getTime())/60000;
+ const hm=j.ts.slice(11,19);QTXT=(mktOpen()&&age>3)?' · ⚠ 即時報價停在 '+hm+' (已 '+Math.round(age)+' 分鐘沒更新)':' · 即時報價 '+hm+' ('+j.n+' 檔)'+(mktOpen()?'':' (收盤價)')}
+ catch(e){Q=null;QTXT=mktOpen()?' · 即時報價暫時取不到，目前為約 10 分鐘更新的資料':''}
+ renderAll()}
+setInterval(()=>{if(mktOpen()&&DATA.length)refreshQ()},15000);
+if(DATA.length)init();
 </script></body></html>"""
 
 
