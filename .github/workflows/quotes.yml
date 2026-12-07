@@ -1,0 +1,24 @@
+name: live-quotes
+on:
+  schedule:
+    - cron: "50 0 * * 1-5"
+    - cron: "20 1 * * 1-5"
+  workflow_dispatch: {}
+concurrency:
+  group: live-quotes
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python quotes.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
