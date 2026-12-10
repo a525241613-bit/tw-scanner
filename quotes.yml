@@ -1,0 +1,28 @@
+name: live-quotes
+on:
+  schedule:
+    # GitHub 排程常延遲 60~90 分鐘，所以提早並多設幾個啟動點（時間為 UTC，台灣 = UTC+8）
+    - cron: "33 23 * * 0-4"   # 台灣 07:33（週一~五）
+    - cron: "7 0 * * 1-5"     # 台灣 08:07
+    - cron: "37 0 * * 1-5"    # 台灣 08:37
+    - cron: "3 1 * * 1-5"     # 台灣 09:03
+    - cron: "41 1 * * 1-5"    # 台灣 09:41 (最後補救)
+  workflow_dispatch: {}
+concurrency:
+  group: live-quotes
+  cancel-in-progress: false   # 已在跑就排隊；舊的收盤結束後，排隊的會馬上自己結束
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360      # GitHub 上限 6 小時；07:33 啟動可撐到 13:33 之後
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python quotes.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
